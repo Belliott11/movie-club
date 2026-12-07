@@ -160,7 +160,7 @@ export default function FilmPage({ id }: { id: string }) {
           onClose={() => setView(null)}
           extra={view.kind === "poster" ? (pth => (
             <div className="flex gap-2">
-              <Button className="h-11 px-4" onClick={() => { setPoster(m, pth); setView(null) }}>Use this poster</Button>
+              <Button className="h-11 px-4" onClick={() => { setPoster(m, pth); setView(null) }}>Use this poster for everyone</Button>
               {myPoster && <Button variant="outline" className="h-11 px-4" onClick={() => { setPoster(m, null); setView(null) }}>Back to the default</Button>}
             </div>
           )) : undefined}

@@ -19,6 +19,7 @@ export const setClubCode = (c: string) => { if (c) localStorage.setItem(CODE_KEY
 const sb = CONFIG.SUPABASE_URL ? createDb({ url: CONFIG.SUPABASE_URL, key: CONFIG.SUPABASE_KEY, code: getClubCode }) : null
 
 const LS = "movieclub-v1"
+const POSTERS_SNAP = "posters-shared-v1" // the club's poster picks as last loaded, so they show before the network answers
 const WATCHED = "watched-local-v1" // dates kept on this device when the database has no watched_on column yet
 const today = () => new Date().toLocaleDateString("en-CA")
 const SNAP = "snapshot-v1"
@@ -53,7 +54,7 @@ type Store = {
   ready: boolean; error: string; offline: boolean
   movies: Movie[]; watchlist: WatchItem[]; suggestions: Suggestion[]; takes: Takes; flags: RecFlag[]
   mini: Record<string, Mini>
-  /** Pick which TMDB poster shows for a film on this device; null goes back to the default. */
+  /** Pick which TMDB poster shows for a film for everyone; null goes back to the default. */
   setPoster: (m: Movie, path: string | null) => void
   me: string; attending: string[]; members: string[]; shared: boolean
   toast: Toast | null; dismissToast: () => void
@@ -185,20 +186,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [hostKey, setHostKey] = useState<string | null>(() => localStorage.getItem("seal-private-key"))
   const [takes, setTakes] = useState<Takes>(() => lsGet("takes-local", {}))
   const [mini, setMini] = useState<Record<string, Mini>>(loadMini)
-  const [posterPref, setPosterPref] = useState<Record<string, string>>(() => lsGet("poster-pref-v1", {}))
+  const [posterPref, setPosterPref] = useState<Record<string, string>>(() => sb ? { ...lsGet(POSTERS_SNAP, {}), ...lsGet("poster-pref-v1", {}) } : lsGet("poster-pref-v1", {}))
+  const posterRef = useRef(posterPref)
+  posterRef.current = posterPref
   const miniShown = useMemo(() => {
     const out = { ...mini }
     for (const [k, p] of Object.entries(posterPref)) out[k] = { ...(mini[k] ?? { v: null }), p }
     return out
   }, [mini, posterPref])
-  const setPoster = useCallback((m: Movie, path: string | null) => {
-    setPosterPref(prev => {
+  // poster picks are shared with everyone through club_settings (poster:<film key>); without the table they stay on this device
+  const setPoster = useCallback(async (m: Movie, path: string | null) => {
+    const k = key(m.title, m.year)
+    const apply = (keep: boolean) => setPosterPref(prev => {
       const next = { ...prev }
-      if (path) next[key(m.title, m.year)] = path
-      else delete next[key(m.title, m.year)]
-      lsSet("poster-pref-v1", next)
+      if (path) next[k] = path
+      else delete next[k]
+      if (keep) lsSet("poster-pref-v1", next)
       return next
     })
+    if (!sb) { apply(true); return }
+    const before = posterRef.current[k]
+    apply(false)
+    const r = path ? await sb.from("club_settings").upsert({ key: `poster:${k}`, value: path }) : await sb.from("club_settings").delete().eq("key", `poster:${k}`)
+    if (r.error) {
+      fail(r.error)
+      setPosterPref(prev => { const next = { ...prev }; if (before) next[k] = before; else delete next[k]; return next })
+    }
   }, [])
   const [me, setMeState] = useState(() => localStorage.getItem("me") || "")
   const [attending, setAttending] = useState<string[]>(() => lsGet("attending", []))
@@ -223,7 +236,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     try {
       // members, takes and rec_flags are optional tables, but they go out with the rest so nothing waits on anything else
-      const [m, r, w, s, mem, tk, fl] = await Promise.all(["movies", "ratings", "watchlist", "suggestions", "members", "takes", "rec_flags"].map(t => sb.from(t).select("*")))
+      const [[m, r, w, s, mem, tk, fl], ps] = await Promise.all([
+        Promise.all(["movies", "ratings", "watchlist", "suggestions", "members", "takes", "rec_flags"].map(t => sb.from(t).select("*"))),
+        sb.from("club_settings").select("key,value").like("key", "poster:*"),
+      ])
       const bad = [m, r, w, s].find(x => x.error)
       if (bad) throw bad.error
       const localDates = lsGet<Record<string, string>>(WATCHED, {})
@@ -237,6 +253,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!mem.error) setExtra(e => [...new Set([...e, ...(mem.data as { name: string }[]).map(x => x.name)])])
       if (!tk.error) setTakes(t => ({ ...t, ...Object.fromEntries((tk.data as any[]).map(x => [`${x.movie_id}|${x.member}`, x.text as string])) }))
       if (!fl.error) setFlags(local => [...(fl.data as RecFlag[]), ...local.filter(l => !(fl.data as RecFlag[]).some(f => f.member === l.member && f.tmdb_id === l.tmdb_id))])
+      if (!ps.error) {
+        const shared: Record<string, string> = Object.fromEntries((ps.data as { key: string; value: string }[]).map(x => [x.key.slice(7), x.value]))
+        // picks made before posters were shared: hand them to everyone unless someone already chose for that film
+        const mine = lsGet<Record<string, string>>("poster-pref-v1", {})
+        const carry = Object.entries(mine).filter(([k]) => !(k in shared))
+        let handed = true
+        if (carry.length) {
+          const up = await sb.from("club_settings").upsert(carry.map(([k, v]) => ({ key: `poster:${k}`, value: v })))
+          handed = !up.error
+        }
+        // once handed over, the device copy goes; if the upload failed (say, editing is locked) it stays and shows here only
+        if (handed) localStorage.removeItem("poster-pref-v1")
+        setPosterPref({ ...shared, ...Object.fromEntries(carry) })
+        if (handed) for (const [k, v] of carry) shared[k] = v
+        lsSet(POSTERS_SNAP, shared)
+      }
       setOffline(false)
       lsSet(SNAP, { movies: ms, watchlist: w.data, suggestions: s.data })
     } catch (e) {

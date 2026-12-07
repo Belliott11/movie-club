@@ -32,6 +32,8 @@ class Query implements PromiseLike<DbResult> {
   update(fields: unknown) { this.method = "PATCH"; this.body = fields; this.prefer.push("return=minimal"); this.wantsRows = false; return this }
   delete() { this.method = "DELETE"; this.prefer.push("return=minimal"); this.wantsRows = false; return this }
   eq(col: string, val: string | number) { this.filters.push(`${encodeURIComponent(col)}=eq.${encodeURIComponent(String(val))}`); return this }
+  /** PostgREST pattern match; `*` is the wildcard. */
+  like(col: string, pattern: string) { this.filters.push(`${encodeURIComponent(col)}=like.${encodeURIComponent(pattern)}`); return this }
   match(where: Record<string, string | number>) { for (const [c, v] of Object.entries(where)) this.eq(c, v); return this }
   single() { this.one = true; return this }
 
