@@ -31,14 +31,14 @@ const filmHref = (m: Movie) => `#/films/${encodeURIComponent(String(m.id))}`
 const personHref = (n: string) => `#/people/${encodeURIComponent(n)}`
 
 export default function Stats() {
-  const { movies, members, lb, loadLb, takes, watchlist, suggestions, pickCards, cards, noLb, backup, loadSeal } = useStore()
+  const { movies, members, lb: allLb, clubLb: lb, loadLb, takes, watchlist, suggestions, pickCards, cards, noLb, backup, loadSeal } = useStore()
   const [exporting, setExporting] = useState(false)
   useEffect(() => { loadLb(); loadSeal() }, [loadLb, loadSeal])
   const exportAll = async () => {
     setExporting(true)
     try {
       const [catalog, data] = await Promise.all([loadCatalog(), backup()])
-      const files = exportFiles({ movies, members, watchlist, suggestions, lb, takes, pickCards, cardTitles: Object.fromEntries(cards.map(c => [c.id, c.title])), noLb, catalog: [...catalog.values()], backup: data })
+      const files = exportFiles({ movies, members, watchlist, suggestions, lb: allLb, takes, pickCards, cardTitles: Object.fromEntries(cards.map(c => [c.id, c.title])), noLb, catalog: [...catalog.values()], backup: data })
       const url = URL.createObjectURL(makeZip(files))
       const a = Object.assign(document.createElement("a"), { href: url, download: `movie-club-data-${new Date().toISOString().slice(0, 10)}.zip` })
       document.body.append(a); a.click(); a.remove()

@@ -99,6 +99,15 @@ type Store = {
   /** People who don't use Letterboxd, so the site stops asking them to import. Loads with loadSeal. */
   noLb: string[]
   setNoLb: (member: string, on: boolean) => Promise<void>
+  /** People with an account who aren't in the club: they get their own page and Letterboxd stats, but stay out of the club's lists, picks and crowd numbers. */
+  viewers: string[]
+  setViewer: (member: string, on: boolean) => Promise<void>
+  /** Everyone with an account: club members, then viewers. */
+  people: string[]
+  /** Letterboxd histories of club members only (viewers left out), for anything the club works out together. */
+  clubLb: LbHistory
+  /** The shared watchlists without viewers' films, for the club's picking and counts. */
+  clubWatchlist: WatchItem[]
   /** Which pick card each film was chosen for, by the film's number in the club's order. Loads with loadSeal. */
   pickCards: Record<string, string>
   setPickCard: (seq: number, cardId: string | null) => Promise<void>
@@ -186,6 +195,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [hostKey, setHostKey] = useState<string | null>(() => localStorage.getItem("seal-private-key"))
   const [takes, setTakes] = useState<Takes>(() => lsGet("takes-local", {}))
   const [mini, setMini] = useState<Record<string, Mini>>(loadMini)
+  const [viewers, setViewersState] = useState<string[]>(() => lsGet("viewers-v1", []))
   const [posterPref, setPosterPref] = useState<Record<string, string>>(() => sb ? { ...lsGet(POSTERS_SNAP, {}), ...lsGet("poster-pref-v1", {}) } : lsGet("poster-pref-v1", {}))
   const posterRef = useRef(posterPref)
   posterRef.current = posterPref
@@ -236,9 +246,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     try {
       // members, takes and rec_flags are optional tables, but they go out with the rest so nothing waits on anything else
-      const [[m, r, w, s, mem, tk, fl], ps] = await Promise.all([
+      const [[m, r, w, s, mem, tk, fl], ps, vw] = await Promise.all([
         Promise.all(["movies", "ratings", "watchlist", "suggestions", "members", "takes", "rec_flags"].map(t => sb.from(t).select("*"))),
         sb.from("club_settings").select("key,value").like("key", "poster:*"),
+        sb.from("club_settings").select("key").like("key", "viewer:*"),
       ])
       const bad = [m, r, w, s].find(x => x.error)
       if (bad) throw bad.error
@@ -253,6 +264,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!mem.error) setExtra(e => [...new Set([...e, ...(mem.data as { name: string }[]).map(x => x.name)])])
       if (!tk.error) setTakes(t => ({ ...t, ...Object.fromEntries((tk.data as any[]).map(x => [`${x.movie_id}|${x.member}`, x.text as string])) }))
       if (!fl.error) setFlags(local => [...(fl.data as RecFlag[]), ...local.filter(l => !(fl.data as RecFlag[]).some(f => f.member === l.member && f.tmdb_id === l.tmdb_id))])
+      if (!vw.error) {
+        const v = (vw.data as { key: string }[]).map(x => x.key.slice(7))
+        setViewersState(v); lsSet("viewers-v1", v)
+      }
       if (!ps.error) {
         const shared: Record<string, string> = Object.fromEntries((ps.data as { key: string; value: string }[]).map(x => [x.key.slice(7), x.value]))
         // picks made before posters were shared: hand them to everyone unless someone already chose for that film
@@ -841,7 +856,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       lsSet("attending", b)
       return b
     })
-  const members = useMemo(() => membersOf(movies, watchlist, me ? [...extra, me] : extra), [movies, watchlist, me, extra])
+  const people = useMemo(() => membersOf(movies, watchlist, me ? [...extra, me] : extra), [movies, watchlist, me, extra])
+  const members = useMemo(() => people.filter(n => !viewers.includes(n)), [people, viewers])
+  const peopleAll = useMemo(() => [...members, ...people.filter(n => viewers.includes(n))], [members, people, viewers])
+  const clubLb = useMemo(() => (viewers.some(v => lb[v]) ? Object.fromEntries(Object.entries(lb).filter(([n]) => !viewers.includes(n))) : lb), [lb, viewers])
+  const clubWatchlist = useMemo(() => (viewers.length ? watchlist.filter(w => !viewers.includes(w.member)) : watchlist), [watchlist, viewers])
+  const setViewer = useCallback(async (member: string, on: boolean) => {
+    setViewersState(v => { const next = on ? [...new Set([...v, member])] : v.filter(x => x !== member); lsSet("viewers-v1", next); return next })
+    if (on) setAttending(a => { const b = a.filter(x => x !== member); lsSet("attending", b); return b })
+    if (sb) {
+      const r = on ? await sb.from("club_settings").upsert({ key: `viewer:${member}`, value: "1" }) : await sb.from("club_settings").delete().eq("key", `viewer:${member}`)
+      if (r.error) {
+        fail(r.error)
+        setViewersState(v => { const next = on ? v.filter(x => x !== member) : [...new Set([...v, member])]; lsSet("viewers-v1", next); return next })
+      }
+    }
+  }, [])
 
   const turnNow = Math.max(0, ...movies.map(m => m.seq)) + 1
   const selector = turnState.selector && turnState.selector.turn === turnNow ? turnState.selector.name : null
@@ -852,7 +882,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const lists = useLists()
   const cards = useMemo(() => [...CARDS, ...lists.map(listCard)].filter(c => !deletedCards.includes(c.id)).map(c => ({ ...c, ...cardEdits[c.id] })).concat(customCards.map(buildCard)), [customCards, deletedCards, cardEdits, lists])
   const value: Store = {
-    ready, error, offline, movies, watchlist, suggestions, takes, seal, isHost: !!hostKey && !!seal.publicKey, loadSeal, countries, setCountry, candidates, setCandidates, pickCards, setPickCard, favs, setFavs, noLb, setNoLb, cards, cardEdits, editCardText, updateCustomCard, deletedCards, deleteCard, restoreCard, customCards, addCustomCard, removeCustomCard, deckCards: (deckSaved ?? DEFAULT_CARDS).filter(id => cards.some(c => c.id === id)), setDeckCards, backup, restore, selector, setSelector, canDesignate, canPick, deck, setDeck, planCipher, savePlanCipher, sealSetup, sealLock, sealUseKey, sealOpen, sealMine, sealedValue, sealReveal, sealCancel, lb, loadLb, importLb, fillFromLb, flags, mini: miniShown, setPoster, me, attending, members, shared: !!sb, toast, dismissToast,
+    ready, error, offline, movies, watchlist, suggestions, takes, seal, isHost: !!hostKey && !!seal.publicKey, loadSeal, countries, setCountry, candidates, setCandidates, pickCards, setPickCard, favs, setFavs, noLb, setNoLb, viewers, setViewer, people: peopleAll, clubLb, clubWatchlist, cards, cardEdits, editCardText, updateCustomCard, deletedCards, deleteCard, restoreCard, customCards, addCustomCard, removeCustomCard, deckCards: (deckSaved ?? DEFAULT_CARDS).filter(id => cards.some(c => c.id === id)), setDeckCards, backup, restore, selector, setSelector, canDesignate, canPick, deck, setDeck, planCipher, savePlanCipher, sealSetup, sealLock, sealUseKey, sealOpen, sealMine, sealedValue, sealReveal, sealCancel, lb, loadLb, importLb, fillFromLb, flags, mini: miniShown, setPoster, me, attending, members, shared: !!sb, toast, dismissToast,
     refresh, setMe, toggleAttend, addMember, renameMember, removeMember, addMovie, setRating, setTake, setFlag, patchMovie, setWatched, deleteMovie, seed,
     importWatchlist, suggest, vote, removeSuggestion,
   }

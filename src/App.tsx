@@ -70,7 +70,7 @@ function ClubCode() {
 }
 
 function Shell() {
-  const { ready, error, offline, movies, members, me, setMe, attending, refresh, toast, dismissToast, mini, lb, loadLb, loadSeal, favs } = useStore()
+  const { ready, error, offline, movies, members, people, me, setMe, attending, refresh, toast, dismissToast, mini, lb, loadLb, loadSeal, favs } = useStore()
   const { pull, busy, ready: willRefresh } = usePull(refresh)
   const [adding, setAdding] = useState(false)
   // easter egg: five quick taps on the title bring up a clapperboard
@@ -188,6 +188,7 @@ function Shell() {
               <select className={fieldCls} value={me} onChange={e => { if (e.target.value === "__new") setAdding(true); else { setAdding(false); setMe(e.target.value) } }}>
                 <option value="">Who are you?</option>
                 {members.map(n => <option key={n}>{n}</option>)}
+                {people.length > members.length && <optgroup label="Not in the club">{people.filter(n => !members.includes(n)).map(n => <option key={n}>{n}</option>)}</optgroup>}
                 <option value="__new">+ New person…</option>
               </select>
             </label>

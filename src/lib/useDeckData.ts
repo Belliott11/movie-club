@@ -12,7 +12,7 @@ import { useFilmTags } from "./useFilmTags"
  * nobody is), what the club has already done, and the catalog of watchlist film facts.
  */
 export function useDeckData() {
-  const { movies, watchlist, lb, countries: fixed, attending, members } = useStore()
+  const { movies, clubWatchlist: watchlist, clubLb: lb, countries: fixed, attending, members } = useStore()
   const room = attending.length ? attending : members
   const pool = useMemo(() => {
     const played = new Set(movies.map(m => key(m.title, m.year)))

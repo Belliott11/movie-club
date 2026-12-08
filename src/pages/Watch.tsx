@@ -12,7 +12,7 @@ import { MiniFilm } from "@/components/MiniFilm"
 import { useStore } from "@/lib/store"
 
 export default function Watch() {
-  const { me, movies, watchlist, importWatchlist, lb, loadLb, importLb, fillFromLb } = useStore()
+  const { me, movies, importWatchlist, lb, clubLb, clubWatchlist, loadLb, importLb, fillFromLb } = useStore()
   const [msg, setMsg] = useState("")
   const [busy, setBusy] = useState(false)
   useEffect(() => { loadLb() }, [loadLb])
@@ -47,10 +47,10 @@ export default function Watch() {
   }, [me, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const counts = new Map<string, number>()
-  watchlist.forEach(w => counts.set(w.member, (counts.get(w.member) || 0) + 1))
+  clubWatchlist.forEach(w => counts.set(w.member, (counts.get(w.member) || 0) + 1))
   const watched = new Set(movies.map(m => key(m.title, m.year)))
   const shared = new Map<string, { t: string; y: number; n: number; who: string[] }>()
-  for (const w of watchlist) {
+  for (const w of clubWatchlist) {
     if (watched.has(key(w.title, w.year))) continue
     const s = shared.get(key(w.title, w.year)) || { t: w.title, y: w.year, n: 0, who: [] }
     s.n++
@@ -147,9 +147,9 @@ export default function Watch() {
       )}
 
       <Collapse id="watch-imported" title="Who has imported">
-        {counts.size || Object.keys(lb).length ? (
+        {counts.size || Object.keys(clubLb).length ? (
           <ul className="flex flex-col gap-2">
-            {[...new Set([...counts.keys(), ...Object.keys(lb)])].sort().map(n => (
+            {[...new Set([...counts.keys(), ...Object.keys(clubLb)])].sort().map(n => (
               <li key={n} className="flex items-center gap-3">
                 <Avatar name={n} size="sm" />
                 <span><b>{n}</b> <span className="text-muted-foreground">{[counts.get(n) ? `${counts.get(n)} on watchlist` : "", lb[n] ? `${lb[n].length} watched` : ""].filter(Boolean).join(" · ")}</span></span>

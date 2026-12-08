@@ -25,14 +25,15 @@ const filmHref = (m: Movie) => `#/films/${encodeURIComponent(String(m.id))}`
 const personHref = (n: string) => `#/people/${encodeURIComponent(n)}`
 
 export default function MemberPage({ name, own = false }: { name: string; own?: boolean }) {
-  const { movies, members, lb, loadLb, loadSeal, favs, me: signedIn } = useStore()
+  const { movies, members, people, viewers, lb, loadLb, loadSeal, favs, me: signedIn } = useStore()
   useEffect(() => { loadLb(); loadSeal() }, [loadLb, loadSeal])
   const back = own ? null : (
     <a href="#/stats" className={buttonVariants({ variant: "ghost", className: "-ml-2 h-10 w-fit gap-1 px-2" })}><ArrowLeft /> Stats</a>
   )
-  if (!members.includes(name)) return <>{back}<p className="mt-3 text-muted-foreground">Nobody called {name} is in the club.</p></>
+  if (!people.includes(name)) return <>{back}<p className="mt-3 text-muted-foreground">Nobody called {name} is in the club.</p></>
 
   const rated = movies.filter(m => Object.keys(m.ratings).length)
+  const guest = viewers.includes(name)
   const mine = movies.filter(m => m.ratings[name] != null)
   const picks = movies.filter(m => m.pick === name)
   const sorted = [...mine].sort((a, b) => b.ratings[name] - a.ratings[name] || a.title.localeCompare(b.title))
@@ -64,7 +65,7 @@ export default function MemberPage({ name, own = false }: { name: string; own?: 
         <Avatar name={name} size="lg" />
         <div className="min-w-0">
           <h2 className="font-display text-4xl leading-none font-extrabold tracking-tight">{name}</h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">{mine.length} {mine.length === 1 ? "film" : "films"} rated{picks.length > 0 && ` · ${picks.length} ${picks.length === 1 ? "pick" : "picks"}`}</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">{guest ? `Not in the club${lb[name]?.length ? ` · ${lb[name].length} films on Letterboxd` : ""}` : <>{mine.length} {mine.length === 1 ? "film" : "films"} rated{picks.length > 0 && ` · ${picks.length} ${picks.length === 1 ? "pick" : "picks"}`}</>}</p>
         </div>
       </header>
       {tags.length > 0 && (
@@ -74,7 +75,7 @@ export default function MemberPage({ name, own = false }: { name: string; own?: 
       )}
 
       {mine.length === 0 ? (
-        <p className="text-muted-foreground">{name} hasn't rated a film yet.</p>
+        guest ? (!lb[name]?.length && <p className="text-muted-foreground">{signedIn === name ? "Import your Letterboxd data on the Watch tab to see your stats here." : `${name} hasn't imported from Letterboxd yet.`}</p>) : <p className="text-muted-foreground">{name} hasn't rated a film yet.</p>
       ) : (
         <>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

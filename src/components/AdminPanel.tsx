@@ -15,7 +15,7 @@ const STARS = Array.from({ length: 10 }, (_, i) => (i + 1) / 2)
 const personHref = (n: string) => `#/people/${encodeURIComponent(n)}`
 
 function PersonRow({ name }: { name: string }) {
-  const { movies, watchlist, suggestions, renameMember, removeMember, noLb, setNoLb } = useStore()
+  const { movies, watchlist, suggestions, renameMember, removeMember, noLb, setNoLb, viewers, setViewer } = useStore()
   const [editing, setEditing] = useState(false)
   const [to, setTo] = useState(name)
   if (editing) {
@@ -31,6 +31,7 @@ function PersonRow({ name }: { name: string }) {
     <div className="flex flex-wrap items-center gap-x-2 px-4 py-1">
       <a className="flex min-h-11 min-w-0 flex-1 items-center gap-2 font-medium hover:underline" href={personHref(name)}><Avatar name={name} size="sm" />{name}</a>
       <label className="flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" className="size-4" checked={noLb.includes(name)} onChange={e => setNoLb(name, e.target.checked)} />No Letterboxd</label>
+      <label className="flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" className="size-4" checked={viewers.includes(name)} onChange={e => setViewer(name, e.target.checked)} />Not in the club</label>
       <Button variant="ghost" className="h-10 px-3" onClick={() => { setTo(name); setEditing(true) }}>Rename or merge</Button>
       {isUnused(name, movies, watchlist, suggestions) && <Button variant="ghost" className="h-10 px-3 text-destructive" onClick={() => removeMember(name)}>Remove</Button>}
     </div>
@@ -170,14 +171,14 @@ function Backup() {
 
 /** The host's tools: who is in the club, anyone's ratings, the films, suggestions, and backups. Only shown to the host. */
 export function AdminPanel() {
-  const { members, canDesignate } = useStore()
+  const { people, canDesignate } = useStore()
   if (!canDesignate) return null
   return (
     <Collapse id="me-admin" title="Admin" defaultOpen={false}>
       <div className="flex flex-col gap-3">
         <Collapse id="admin-people" title="People" defaultOpen={false}>
-          <p className="mb-2 text-sm text-muted-foreground">Rename someone, or type an existing name to merge two spellings. Ratings, picks, watchlists and votes move over. Tick "No Letterboxd" and the site stops asking them to import.</p>
-          <Card className="gap-0 py-1">{members.map(n => <PersonRow key={n} name={n} />)}</Card>
+          <p className="mb-2 text-sm text-muted-foreground">Rename someone, or type an existing name to merge two spellings. Ratings, picks, watchlists and votes move over. Tick "No Letterboxd" and the site stops asking them to import. Tick "Not in the club" for someone who only comes for their own stats: they keep their page, but drop out of ratings, picks, attendance and the club's Letterboxd numbers.</p>
+          <Card className="gap-0 py-1">{people.map(n => <PersonRow key={n} name={n} />)}</Card>
         </Collapse>
         <Collapse id="admin-ratings" title="Ratings" defaultOpen={false}><Ratings /></Collapse>
         <Collapse id="admin-films" title="Films" defaultOpen={false}><Films /></Collapse>

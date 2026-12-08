@@ -12,7 +12,7 @@ import { useStore } from "@/lib/store"
  * (who has seen it on Letterboxd, who has it on a watchlist). Films the club has played go on to their own page, with ratings.
  */
 export default function MoviePage({ title, year }: { title: string; year: number }) {
-  const { movies, lb, loadLb, watchlist, suggestions, suggest } = useStore()
+  const { movies, lb, loadLb, watchlist, suggestions, suggest, viewers, me } = useStore()
   useEffect(() => { loadLb() }, [loadLb])
   const club = movies.find(m => key(m.title, m.year) === key(title, year) || (m.title.toLowerCase() === title.toLowerCase() && (!year || Math.abs(m.year - year) <= 1)))
   const [d, setD] = useState<any | undefined>(undefined) // undefined = loading, null = no match
@@ -40,8 +40,8 @@ export default function MoviePage({ title, year }: { title: string; year: number
   const crew = (jobs: string[]) => [...new Set(((d?.credits?.crew || []) as any[]).filter(c => jobs.includes(c.job)).map(c => c.name as string))]
   const trailer = ((d?.videos?.results || []) as any[]).find(v => v.site === "YouTube" && v.type === "Trailer")
   const cast = ((d?.credits?.cast || []) as any[]).slice(0, 12)
-  const seen = Object.keys(lb).filter(n => findEntry(lb[n], title, y || null)).map(n => ({ n, r: findEntry(lb[n], title, y || null)![2] }))
-  const wanted = [...new Set(watchlist.filter(w => key(w.title, w.year) === key(title, y)).map(w => w.member))]
+  const seen = Object.keys(lb).filter(n => !viewers.includes(n) || n === me).filter(n => findEntry(lb[n], title, y || null)).map(n => ({ n, r: findEntry(lb[n], title, y || null)![2] }))
+  const wanted = [...new Set(watchlist.filter(w => (!viewers.includes(w.member) || w.member === me) && key(w.title, w.year) === key(title, y)).map(w => w.member))]
   const asked = suggestions.some(s => key(s.title, s.year) === key(title, y))
   const rows: [string, string[]][] = [["Director", crew(["Director"])], ["Writing", crew(["Screenplay", "Writer", "Story"])], ["Cinematography", crew(["Director of Photography"])], ["Music", crew(["Original Music Composer", "Music"])]]
 

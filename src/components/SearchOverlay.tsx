@@ -7,7 +7,7 @@ import { useStore } from "@/lib/store"
 
 /** One box that finds a film (the club's, a suggestion, or anything on TMDB) or a person, and goes straight there. */
 export function SearchOverlay({ onClose }: { onClose: () => void }) {
-  const { movies, members, watchlist, suggestions } = useStore()
+  const { movies, people: members, watchlist, suggestions } = useStore()
   const [text, setText] = useState("")
   const [web, setWeb] = useState<Hit[]>([])
   const input = useRef<HTMLInputElement>(null)

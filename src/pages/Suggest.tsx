@@ -54,7 +54,7 @@ const writeRecs = (sig: string, recs: Rec[]) => { try { localStorage.setItem(REC
 type Rec = { id: number; title: string; year: number; because: string; wantedBy: string[]; poster: string | null; overview: string; score: number }
 
 export default function Suggest() {
-  const { movies, suggestions, suggest, flags, me, setFlag, lb, loadLb, watchlist, favs } = useStore()
+  const { movies, suggestions, suggest, flags, me, setFlag, lb, clubLb, loadLb, clubWatchlist: watchlist, favs } = useStore()
   useEffect(() => { loadLb() }, [loadLb])
   // the same inputs give the same answer, so a repeat visit shows it at once (and for a day, skips the lookups)
   const sig = [movies.length, watchlist.length, me, Object.values(lb).reduce((t, h) => t + h.length, 0)].join("|")
@@ -77,7 +77,7 @@ export default function Suggest() {
         if (!e.wantedBy.includes(w.member)) e.wantedBy.push(w.member)
         pool.set(k, e)
       }
-      const cands = [...pool.values()].filter(c => seenBy(lb, c.title, c.year).length < 2)
+      const cands = [...pool.values()].filter(c => seenBy(clubLb, c.title, c.year).length < 2)
       // seeds: your own Letterboxd favorites first (films the club hasn't watched), then the club's highest-rated films
       const mine = me ? [...chosenFavorites(favs[me], lb, me), ...favoritesOf(lb, me, 5)].filter(f => !played.has(key(f.title, f.year))) : []
       const seeds: { id: number; title: string }[] = []
@@ -145,7 +145,7 @@ export default function Suggest() {
         ) : (
           <ul className="grid grid-cols-2 gap-3 min-[480px]:grid-cols-3 md:grid-cols-4">
             {visible.map(r => {
-              const seenByNames = [...new Set([...flags.filter(f => f.tmdb_id === r.id && f.kind === "seen").map(f => f.member), ...seenBy(lb, r.title, r.year)])].filter(n => n !== me)
+              const seenByNames = [...new Set([...flags.filter(f => f.tmdb_id === r.id && f.kind === "seen").map(f => f.member), ...seenBy(clubLb, r.title, r.year)])].filter(n => n !== me)
               const done = suggestions.some(x => key(x.title, x.year) === key(r.title, r.year))
               return (
                 <li key={r.id}>
