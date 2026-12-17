@@ -9,7 +9,7 @@ import { findEntry, type LbEntry, type LbHistory } from "./letterboxd"
 import { isUnused, mergeMovies, mergeSuggestions, mergeWatch } from "./people"
 import { lockKey, newSealKeys, openScore, sealScore, unlockKey } from "./seal"
 import { SEED } from "./seed"
-import { key, membersOf } from "./stats"
+import { key, membersOf, cleanPick } from "./stats"
 import type { Id, Mini, Movie, RecFlag, Suggestion, WatchItem } from "./types"
 
 // Optional edit lock: when schema-lock.sql is applied, writes need the club code sent as a header.
@@ -254,7 +254,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const bad = [m, r, w, s].find(x => x.error)
       if (bad) throw bad.error
       const localDates = lsGet<Record<string, string>>(WATCHED, {})
-      const ms: Movie[] = (m.data as any[]).sort((a, b) => a.seq - b.seq).map(x => ({ ...x, ratings: {}, watched_on: x.watched_on ?? localDates[x.id] ?? null }))
+      const ms: Movie[] = (m.data as any[]).sort((a, b) => a.seq - b.seq).map(x => ({ ...x, pick: cleanPick(x.pick), ratings: {}, watched_on: x.watched_on ?? localDates[x.id] ?? null }))
       const byId = new Map(ms.map(x => [x.id, x]))
       for (const x of r.data as any[]) {
         const mv = byId.get(x.movie_id)
@@ -305,6 +305,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [ready, movies, watchlist, suggestions])
 
   const patchMovie = useCallback(async (m: Movie, f: Partial<Movie>) => {
+    if (f.pick !== undefined) f = { ...f, pick: cleanPick(f.pick) }
     setMovies(ms => ms.map(x => (x.id === m.id ? { ...x, ...f } : x)))
     if (sb) fail((await sb.from("movies").update(f).eq("id", m.id)).error)
   }, [])
@@ -375,7 +376,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
   const addMovie: Store["addMovie"] = useCallback(async (title, year, pick, ratings = {}, tmdbId = null, cardId = null, watchedOn) => {
     const seq = Math.max(0, ...movRef.current.map(x => x.seq)) + 1
-    await insertMovie({ seq, title, year, pick, ratings, tmdb_id: tmdbId, watched_on: watchedOn || today() })
+    await insertMovie({ seq, title, year, pick: cleanPick(pick), ratings, tmdb_id: tmdbId, watched_on: watchedOn || today() })
     if (cardId) await setPickCard(seq, cardId) // the card this pick answers, kept with the film
   }, [insertMovie, setPickCard])
 

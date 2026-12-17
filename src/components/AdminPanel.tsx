@@ -76,7 +76,7 @@ function AddFilm() {
       <FilmSearch name="title" placeholder="Start typing a title" required value={title} onChange={t => { setTitle(t); setTmdbId(null) }} onPick={h => { setTitle(h.title); setYear(h.year ? String(h.year) : ""); setTmdbId(h.id) }} />
       <Input type="number" placeholder="Year" required value={year} onChange={e => setYear(e.target.value)} className="h-10 w-24" aria-label="Year" />
       <Input type="date" required value={date} onChange={e => setDate(e.target.value)} className="h-10 w-40" aria-label="Day watched" />
-      <select className={fieldCls} aria-label="Picked by" value={pick} onChange={e => setPick(e.target.value)}>{members.map(m => <option key={m}>{m}</option>)}</select>
+      <select className={fieldCls} aria-label="Picked by" value={pick} onChange={e => setPick(e.target.value)}>{members.map(m => <option key={m}>{m}</option>)}<option value="">Group watch (nobody picked)</option></select>
       <select className={fieldCls} aria-label="Card this film answered" value={card} onChange={e => setCard(e.target.value)}>
         <option value="">No card</option>{cards.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
       </select>
@@ -95,7 +95,7 @@ function Films() {
       <ul className="flex flex-col divide-y divide-border">
         {[...movies].sort((a, b) => a.seq - b.seq).map(m => (
           <li key={m.id} className="flex flex-wrap items-center gap-x-2 py-1">
-            <a href={`#/films/${m.id}`} className="min-h-11 min-w-0 flex-1 content-center truncate hover:underline">{m.seq}. {m.title} <small className="text-muted-foreground">{m.year} · {m.pick}</small></a>
+            <a href={`#/films/${m.id}`} className="min-h-11 min-w-0 flex-1 content-center truncate hover:underline">{m.seq}. {m.title} <small className="text-muted-foreground">{m.year} · {m.pick || "group watch"}</small></a>
             <select aria-label={`Card for ${m.title}`} value={pickCards[String(m.seq)] ?? ""} onChange={e => setPickCard(m.seq, e.target.value || null)} className={`${fieldCls} w-40 shrink-0`}>
               <option value="">No card</option>
               {cards.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}

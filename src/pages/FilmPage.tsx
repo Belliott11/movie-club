@@ -7,7 +7,7 @@ import { Lightbox } from "@/components/Lightbox"
 import { mainCountry } from "@/lib/useFilmTags"
 import { useFilmImages } from "@/lib/useStills"
 import { findEntry } from "@/lib/letterboxd"
-import { key } from "@/lib/stats"
+import { key, pickedBy } from "@/lib/stats"
 import { fmt, groupAvg, outsideAvg, recapLines } from "@/lib/stats"
 import { useStore } from "@/lib/store"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -60,7 +60,7 @@ export default function FilmPage({ id }: { id: string }) {
   const o = outsideAvg(m)
 
   const share = async () => {
-    const txt = `${m.title} (${m.year}): we gave it ${fmt(groupAvg(m))}/5${o != null ? `, everyone else ${fmt(o)}/5` : ""}. ${m.pick}'s pick. ${location.href}`
+    const txt = `${m.title} (${m.year}): we gave it ${fmt(groupAvg(m))}/5${o != null ? `, everyone else ${fmt(o)}/5` : ""}. ${pickedBy(m)}. ${location.href}`
     try { await navigator.clipboard.writeText(txt); setCopied(true) } catch { prompt("Copy this:", txt) }
   }
 
@@ -185,7 +185,7 @@ ${recapLines(m, movies).join(" ")}`
             <Button variant="outline" className="h-10 px-3" onClick={() => setRating(m, me, findEntry(lb[me], m.title, m.year)![2])}>Use that rating</Button>
           </p>
         )}
-        <p className="font-display text-3xl font-extrabold">{fmt(groupAvg(m))} <small className="font-sans text-sm font-normal text-muted-foreground">average from {Object.keys(m.ratings).length} people · {m.pick}'s pick</small></p>
+        <p className="font-display text-3xl font-extrabold">{fmt(groupAvg(m))} <small className="font-sans text-sm font-normal text-muted-foreground">average from {Object.keys(m.ratings).length} people · {pickedBy(m)}</small></p>
         <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
           {Object.entries(m.ratings).sort((a, b) => b[1] - a[1]).map(([n, v]) => <li key={n}>{n} <b>{v}</b></li>)}
         </ul>

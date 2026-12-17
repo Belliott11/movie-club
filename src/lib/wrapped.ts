@@ -34,9 +34,9 @@ export function wrappedSlides(movies: Movie[], members: string[], countries?: st
   }]
 
   const top = byAvg[0]
-  slides.push({ id: "best", kicker: "Best film", big: top.title, text: `${fmt(groupAvg(top), 1)} out of 5, picked by ${top.pick}.${byAvg[1] ? ` Runner-up: ${byAvg[1].title} (${fmt(groupAvg(byAvg[1]), 1)}).` : ""}`, film: top })
+  slides.push({ id: "best", kicker: "Best film", big: top.title, text: `${fmt(groupAvg(top), 1)} out of 5, ${top.pick ? `picked by ${top.pick}` : "a group watch"}.${byAvg[1] ? ` Runner-up: ${byAvg[1].title} (${fmt(groupAvg(byAvg[1]), 1)}).` : ""}`, film: top })
   const low = byAvg[byAvg.length - 1]
-  if (low !== top) slides.push({ id: "worst", kicker: "Lowest rated", big: low.title, text: `${fmt(groupAvg(low), 1)} out of 5, picked by ${low.pick}. Somebody had to.`, film: low })
+  if (low !== top) slides.push({ id: "worst", kicker: "Lowest rated", big: low.title, text: `${fmt(groupAvg(low), 1)} out of 5, ${low.pick ? `picked by ${low.pick}. Somebody had to.` : "a group watch. Everyone shares the blame."}`, film: low })
 
   const split = rated.filter(m => Object.keys(m.ratings).length >= 3).sort((a, b) => spread(b) - spread(a))[0]
   if (split && spread(split) > 0) {

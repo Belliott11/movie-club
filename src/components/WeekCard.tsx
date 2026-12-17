@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { filmDetail, hasTmdb, IMG, searchFilm, whereToWatch } from "@/lib/api"
-import { fmt, groupAvg, key } from "@/lib/stats"
+import { fmt, groupAvg, key, pickedBy } from "@/lib/stats"
 import { useStore } from "@/lib/store"
 import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -49,7 +49,7 @@ export function WeekCard() {
           <h2 className="font-display text-2xl leading-tight font-extrabold tracking-tight">
             <a href={`#/films/${encodeURIComponent(String(m.id))}`} className="hover:underline">{m.title}</a> <small className="font-sans text-sm font-medium text-muted-foreground">{m.year}</small>
           </h2>
-          <p className="text-sm text-muted-foreground">{m.pick}'s pick · {g == null ? "no ratings yet" : <>{Object.keys(m.ratings).length} {Object.keys(m.ratings).length === 1 ? "rating" : "ratings"}, average <b className="text-foreground">{fmt(g)}</b></>}</p>
+          <p className="text-sm text-muted-foreground">{pickedBy(m)} · {g == null ? "no ratings yet" : <>{Object.keys(m.ratings).length} {Object.keys(m.ratings).length === 1 ? "rating" : "ratings"}, average <b className="text-foreground">{fmt(g)}</b></>}</p>
           {pickCards[String(m.seq)] && (() => { const c = cards.find(x => x.id === pickCards[String(m.seq)]); return c ? <p className="text-sm"><b>Card: {c.title}.</b> <span className="text-muted-foreground">{c.rule}</span></p> : null })()}
           {waiting.length > 0 && <p className="text-sm">Waiting on {waiting.join(", ")}</p>}
           {expected.length > 0 && waiting.length === 0 && <p className="text-sm text-pos">Everyone has rated it</p>}

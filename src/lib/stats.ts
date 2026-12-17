@@ -23,6 +23,13 @@ export function ratingRange(values: number[]) {
 }
 export const bestFilm = (ms: Movie[]) => [...ms].filter(m => Object.keys(m.ratings).length >= 3).sort((a, b) => groupAvg(b)! - groupAvg(a)!)[0]
 
+/** A film nobody in particular picked (the whole group chose it) has an empty pick. Typed placeholders like N/A count too. */
+export const isGroupPick = (p: string | null | undefined) => !p?.trim() || /^(n\/?a|none|nobody|no one|group( watch)?|everyone|all|-+)$/i.test(p.trim())
+export const cleanPick = (p: string | null | undefined) => (isGroupPick(p) ? "" : p!.trim())
+/** "Ben's pick", or "Group watch" when nobody picked. */
+export const pickedBy = (m: { pick: string }) => (m.pick ? `${m.pick}'s pick` : "Group watch")
+export const GROUP = "__group" // the film filter's value for group watches
+
 export const membersOf = (ms: Movie[], wl: WatchItem[], extra: string[] = []) =>
   [...new Set([...ms.flatMap(m => [m.pick, ...Object.keys(m.ratings)]), ...wl.map(w => w.member), ...extra].filter(Boolean))].sort()
 
@@ -67,7 +74,7 @@ export function filterFilms(ms: Movie[], f: FilmFilter) {
   }
   return ms
     .filter(m => !q || norm(m.title).includes(q))
-    .filter(m => !f.picker || m.pick === f.picker)
+    .filter(m => !f.picker || (f.picker === GROUP ? !m.pick : m.pick === f.picker))
     .filter(m => !f.decade || Math.floor(m.year / 10) * 10 === +f.decade)
     .sort(sorters[f.sort])
 }
@@ -76,8 +83,9 @@ export const decadesOf = (ms: Movie[]) => [...new Set(ms.map(m => Math.floor(m.y
 /** A few plain sentences about one film, for the film page and the group chat. */
 export function recapLines(m: Movie, all: Movie[]): string[] {
   const g = groupAvg(m), o = outsideAvg(m), rs = Object.entries(m.ratings)
-  if (g == null) return [`${m.pick} picked it. Nobody has rated it yet.`]
-  const out = [`${m.pick} picked it. The club averaged ${fmt(g)} from ${rs.length} ${rs.length === 1 ? "rating" : "ratings"}.`]
+  const who = m.pick ? `${m.pick} picked it.` : "A group watch, nobody's pick."
+  if (g == null) return [`${who} Nobody has rated it yet.`]
+  const out = [`${who} The club averaged ${fmt(g)} from ${rs.length} ${rs.length === 1 ? "rating" : "ratings"}.`]
   if (o != null) {
     const d = g - o
     out.push(Math.abs(d) < 0.05 ? `That matches the outside average of ${fmt(o)}.` : `Everyone else gave ${fmt(o)}, so we were ${fmt(Math.abs(d))} ${d > 0 ? "higher" : "lower"}.`)

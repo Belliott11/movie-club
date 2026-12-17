@@ -1,5 +1,5 @@
 import { Collapse } from "@/components/Collapse"
-import { fmt, groupAvg } from "@/lib/stats"
+import { fmt, groupAvg, pickedBy } from "@/lib/stats"
 import { useStore } from "@/lib/store"
 
 /** Every card the club has played so far: the film that answered it, who picked it and how it scored. Newest first. */
@@ -18,7 +18,7 @@ export function CardHistory() {
             <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2">
               <span className="min-w-0">
                 <b className="font-display">{c.title}</b>{times(c.id) > 1 && <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">played {times(c.id)} times</span>}
-                <span className="block text-sm text-muted-foreground"><a href={`#/films/${encodeURIComponent(String(m.id))}`} className="text-foreground hover:underline">{m.title}</a> {m.year}, {m.pick}'s pick</span>
+                <span className="block text-sm text-muted-foreground"><a href={`#/films/${encodeURIComponent(String(m.id))}`} className="text-foreground hover:underline">{m.title}</a> {m.year}, {pickedBy(m).replace("Group watch", "a group watch")}</span>
               </span>
               <span className="font-display text-xl font-extrabold" title="Club average">{fmt(groupAvg(m))}</span>
             </li>

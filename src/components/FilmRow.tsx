@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { IMG } from "@/lib/api"
-import { fmt, groupAvg, key, outsideAvg } from "@/lib/stats"
+import { fmt, groupAvg, key, outsideAvg, pickedBy } from "@/lib/stats"
 import { useStore } from "@/lib/store"
 import type { Movie } from "@/lib/types"
 import { buttonVariants } from "@/components/ui/button"
@@ -50,7 +50,7 @@ export function FilmRow({ m, best }: { m: Movie; best: boolean }) {
         <span className={`row-span-2 self-center font-display text-4xl leading-none font-extrabold tracking-tight ${best ? "text-gold" : ""}`} title={best ? "Highest rated" : "Group average"}>
           {fmt(g)}
         </span>
-        <span className="text-sm text-muted-foreground">{m.pick}'s pick · {Object.keys(m.ratings).length} {Object.keys(m.ratings).length === 1 ? "rating" : "ratings"}{cards.find(c => c.id === pickCards[String(m.seq)]) ? ` · card: ${cards.find(c => c.id === pickCards[String(m.seq)])!.title}` : ""}</span>
+        <span className="text-sm text-muted-foreground">{pickedBy(m)} · {Object.keys(m.ratings).length} {Object.keys(m.ratings).length === 1 ? "rating" : "ratings"}{cards.find(c => c.id === pickCards[String(m.seq)]) ? ` · card: ${cards.find(c => c.id === pickCards[String(m.seq)])!.title}` : ""}</span>
         <span className="col-span-2"><Scale us={g} world={o} /></span>
         <span className="col-span-2 mt-0.5 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
           {chips.length ? chips.map(([l, v, u]) => <span key={l} className="whitespace-nowrap"><b className="font-semibold text-foreground"><abbr title={l} className="no-underline">{SHORT[l] ?? l}</abbr></b> {fmt(v, 1)}{u === "%" ? "%" : ""}</span>) : <span>Looking up outside ratings…</span>}
@@ -97,7 +97,7 @@ export function FilmRow({ m, best }: { m: Movie; best: boolean }) {
             >
               <FilmSearch value={title} onChange={t => { setTitle(t); setTmdbId(null) }} onPick={h => { setTitle(h.title); setYear(h.year ? String(h.year) : year); setTmdbId(h.id) }} aria-label="Title" required />
               <Input type="number" value={year} onChange={e => setYear(e.target.value)} aria-label="Year" required className="h-10 w-24" />
-              <Input value={pick} onChange={e => setPick(e.target.value)} aria-label="Picked by" required className="h-10 w-36" />
+              <Input value={pick} onChange={e => setPick(e.target.value)} aria-label="Picked by (blank for a group watch)" placeholder="Group watch" className="h-10 w-36" />
               <Button type="submit" className="h-10 px-4">Save</Button>
               <Button type="button" variant="ghost" className="h-10 px-4" onClick={() => { setEditing(false); setTitle(m.title); setYear(String(m.year)); setPick(m.pick); setTmdbId(undefined) }}>Cancel</Button>
             </form>

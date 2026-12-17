@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { fieldCls } from "@/components/field"
 import { IMG } from "@/lib/api"
 import type { Movie } from "@/lib/types"
-import { bestFilm, decadesOf, defaultFilter, filterFilms, fmt, groupAvg, key, pickOrder, type FilmFilter, type FilmSort } from "@/lib/stats"
+import { bestFilm, decadesOf, defaultFilter, filterFilms, fmt, groupAvg, key, pickOrder, type FilmFilter, type FilmSort, pickedBy, GROUP } from "@/lib/stats"
 import { useStore } from "@/lib/store"
 
 export default function Films() {
@@ -21,7 +21,7 @@ export default function Films() {
   const [f, setF] = useState<FilmFilter>(defaultFilter)
   const [opened, setOpened] = useState<Set<Movie["id"]>>(new Set()) // older films are one-line rows until tapped
   const shown = filterFilms(movies, f)
-  const pickers = [...new Set(movies.map(m => m.pick))].sort()
+  const pickers = [...new Set(movies.map(m => m.pick).filter(Boolean))].sort()
   const filtering = f.q || f.picker || f.decade
   const best = bestFilm(movies)
   const next = pickOrder(movies, attending)[0]?.n || me
@@ -50,7 +50,7 @@ export default function Films() {
             <option value="gap">Biggest gap with outside</option><option value="divisive">Most divisive</option><option value="title">Title A to Z</option>
           </select>
           <select className={fieldCls} aria-label="Filter by picker" value={f.picker} onChange={e => setF({ ...f, picker: e.target.value })}>
-            <option value="">Everyone's picks</option>{pickers.map(p => <option key={p} value={p}>{p}'s picks</option>)}
+            <option value="">Everyone's picks</option>{pickers.map(p => <option key={p} value={p}>{p}'s picks</option>)}{movies.some(m => !m.pick) && <option value={GROUP}>Group watches</option>}
           </select>
           <select className={fieldCls} aria-label="Filter by decade" value={f.decade} onChange={e => setF({ ...f, decade: e.target.value })}>
             <option value="">Any decade</option>{decadesOf(movies).map(d => <option key={d} value={d}>{d}s</option>)}
@@ -70,7 +70,7 @@ export default function Films() {
           {mini[key(m.title, m.year)]?.p ? <img src={`${IMG}w92${mini[key(m.title, m.year)]!.p}`} alt="" loading="lazy" className="aspect-[2/3] w-7 rounded-sm object-cover" /> : <span className="aspect-[2/3] w-7 rounded-sm bg-muted" />}
           <span className="min-w-0">
             <span className="block truncate font-display font-bold">{m.title} <small className="font-sans text-xs font-medium text-muted-foreground">{m.year}</small></span>
-            <span className="block truncate text-xs text-muted-foreground">{m.pick}'s pick</span>
+            <span className="block truncate text-xs text-muted-foreground">{pickedBy(m)}</span>
           </span>
           <span className={`font-display text-2xl leading-none font-extrabold ${m === best ? "text-gold" : ""}`}>{fmt(groupAvg(m))}</span>
         </button>
@@ -81,7 +81,7 @@ export default function Films() {
           <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
             <FilmSearch name="title" placeholder="Start typing a title" required value={title} onChange={t => { setTitle(t); setTmdbId(null) }} onPick={h => { setTitle(h.title); setYear(h.year ? String(h.year) : ""); setTmdbId(h.id) }} />
             <Input name="year" type="number" placeholder="Year" required value={year} onChange={e => setYear(e.target.value)} className="h-10 w-24" />
-            <Input name="pick" placeholder="Picked by" defaultValue={next} required className="h-10 w-36" />
+            <Input name="pick" placeholder="Picked by (blank: group watch)" defaultValue={next} aria-label="Picked by (leave blank for a group watch)" className="h-10 w-52" />
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               Card
               <select name="card" aria-label="Which pick card this film answers" defaultValue={deck.drawn.at(-1) ?? ""} className={fieldCls}>

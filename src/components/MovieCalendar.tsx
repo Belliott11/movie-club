@@ -52,7 +52,7 @@ export function MovieCalendar() {
         {sel && (
           <div className="mt-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10">
             <p className="text-sm font-medium">{niceDate(sel)} · {relativeDay(sel, today)}</p>
-            {picked.map(m => <p key={m.id} className="text-sm"><a href={`#/films/${m.id}`} className="font-medium hover:underline">{m.title}</a> <span className="text-muted-foreground">{m.year} · picked by {m.pick}</span></p>)}
+            {picked.map(m => <p key={m.id} className="text-sm"><a href={`#/films/${m.id}`} className="font-medium hover:underline">{m.title}</a> <span className="text-muted-foreground">{m.year} · {m.pick ? `picked by ${m.pick}` : "group watch"}</span></p>)}
             {!picked.length && <p className="text-sm text-muted-foreground">No film on this day.</p>}
             {newest && newest.watched_on !== sel && (canPick
               ? <Button variant="outline" className="mt-2 h-11 px-4" onClick={() => setWatched(newest, sel)}>Move {newest.title} to this day</Button>
