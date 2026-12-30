@@ -4,7 +4,7 @@ import { PlanList } from "@/components/PlanList"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { LbEntry } from "@/lib/letterboxd"
-import { seenMatcher } from "@/lib/plan"
+import { readPlan, seenMatcher } from "@/lib/plan"
 import { useStore } from "@/lib/store"
 import { usePlan } from "@/lib/usePlan"
 
@@ -16,11 +16,17 @@ export function MyPlan({ name, history }: { name: string; history: LbEntry[] | u
   const [pass, setPass] = useState("")
   const [bad, setBad] = useState("")
   const [replacing, setReplacing] = useState(false)
+  const [report, setReport] = useState("")
   const seen = useMemo(() => seenMatcher(history, plan?.overrides), [history, plan?.overrides])
 
   if (status === "loading") return null
   const form = (
-    <form className="flex flex-col gap-2" onSubmit={async e => { e.preventDefault(); setBad(""); if (!(await save(text, pass))) setBad("Couldn't find any groups in that text. Paste the whole plan, with its \"GROUP 1: ...\" headings."); else { setText(""); setPass(""); setReplacing(false) } }}>
+    <form className="flex flex-col gap-2" onSubmit={async e => { e.preventDefault(); setBad(""); if (!(await save(text, pass))) setBad("Couldn't find any groups in that text. Paste the whole plan, with its \"GROUP 1: ...\" headings."); else {
+        const { plan: p, skipped } = readPlan(text)
+        const films = p.groups.reduce((t, g) => t + g.films.length, 0)
+        setReport(`Saved ${p.groups.length} ${p.groups.length === 1 ? "group" : "groups"} and ${films} ${films === 1 ? "film" : "films"}.${skipped.length ? ` ${skipped.length} film ${skipped.length === 1 ? "line wasn't" : "lines weren't"} under a group heading it could read, starting with "${skipped[0].slice(0, 60)}". Each group needs a heading like "GROUP 4: Name".` : ""}`)
+        setText(""); setPass(""); setReplacing(false)
+      } }}>
       <textarea value={text} onChange={e => setText(e.target.value)} rows={5} aria-label="Your watching plan" placeholder="Paste your plan here" className="w-full rounded-lg border border-input bg-transparent p-2.5 text-sm" />
       <div className="flex flex-wrap items-center gap-2">
         <Input type="password" value={pass} onChange={e => setPass(e.target.value)} placeholder="Choose a passphrase" aria-label="Passphrase for your plan" autoComplete="new-password" className="h-11 w-56" />
@@ -48,6 +54,7 @@ export function MyPlan({ name, history }: { name: string; history: LbEntry[] | u
 
       {status === "open" && plan && (
         <>
+          {report && <p role="status" className="text-sm">{report}</p>}
           <PlanList plan={plan} seen={seen} overrides={plan.overrides} onSeen={setSeen} onSuggest={f => suggest(f.title, f.year ?? null)} onWatching={setWatching} />
           {replacing ? form : (
             <div className="flex flex-wrap gap-2">

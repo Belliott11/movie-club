@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { filmKey, groupProgress, parsePlan, seenMatcher, upNext, upNextAll } from "./plan"
+import { filmKey, groupProgress, parsePlan, readPlan, seenMatcher, upNext, upNextAll } from "./plan"
 
 const sample = `WATCHLIST PLAN BY GROUP, some intro
 Long hauls to save for weekends or split over two nights: Shoah, Dekalog, Jeanne Dielman.
@@ -130,4 +130,26 @@ test("up next lists each group being watched, or the earliest unfinished one", (
   expect(now.map(x => [x.group.n, x.films[0].title])).toEqual([[1, "Sanjuro"], [2, "Samurai Rebellion"], [3, "The Maltese Falcon"]])
   expect(upNextAll({ ...p, watching: [4] }, seen).map(x => x.group.n)).toEqual([4])
   expect(upNextAll({ ...p, watching: undefined }, seen).map(x => x.group.n)).toEqual([1])
+})
+
+test("looser headings and film lines still read, and a heading it can't read doesn't swallow the rest", () => {
+  const { plan, skipped } = readPlan(`## **GROUP 1: Kurosawa (3 films, 1 core, 1 stretch)**
+Samurai films and more.
+1. Seven Samurai (1954) [CORE]
+2) Ran (1985)
+- Ikiru (1952)
+
+Group 2 – French New Wave
+• Breathless (1960)
+* Jules and Jim
+
+DOUBLE FEATURES
+1. Paired thing
+
+GROUP 3: WAR (1 film)
+1. Come and See (1985)`)
+  expect(plan.groups.map(g => [g.n, g.title, g.films.length])).toEqual([[1, "Kurosawa", 3], [2, "French New Wave", 2], [3, "WAR", 1]])
+  expect(plan.groups[0].blurb).toBe("Samurai films and more.")
+  expect(plan.groups[0].films[0]).toMatchObject({ title: "Seven Samurai", year: 1954, priority: "core" })
+  expect(skipped).toEqual(["1. Paired thing"])
 })

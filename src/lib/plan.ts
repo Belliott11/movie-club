@@ -15,28 +15,39 @@ const list = (line: string) => line.slice(line.indexOf(":") + 1).replace(/\.\s*$
  * "24. Hard Boiled [canon: LB500 #344]" or "65. Intolerance (1916) [added, not on your watchlist]". Anything after the last group
  * (double features, appendices) is ignored. Also picks up a "Movie club candidates ...: A, B, C." line and a "Long hauls ...: A, B." line.
  */
-export function parsePlan(text: string): Plan {
+/** A group or tier name without the film count after it ("(19 films, 4 core)") or a trailing note after a dash. */
+const cleanHeading = (t: string) => t.replace(/\s*\([^)]*\bfilms?\b[^)]*\)/i, "").replace(/\s+[\u2013\u2014]\s+.*$/, "").replace(/[:.\s*_]+$/, "").trim()
+
+export const parsePlan = (text: string): Plan => readPlan(text).plan
+
+/** The plan, plus how many film-looking lines (numbered or bulleted) it didn't take in, so the page can say so. */
+export function readPlan(text: string): { plan: Plan; skipped: string[] } {
+  const skipped: string[] = []
   const plan: Plan = { groups: [], club: [], long: [] }
   let cur: PlanGroup | null = null
   let done = false
   let tier: PlanGroup["tier"]
   let watching = "" // the plan's own suggestion, which the owner can change
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim()
+    // markdown from a chat or notes app: headings, bold, a table pipe or a quote mark around the line
+    const line = raw.trim().replace(/^(?:#{1,6}\s+|>\s*)/, "").replace(/^[*_]{1,3}(?=\S)|(?<=\S)[*_]{1,3}$/g, "").replace(/^[*_]{1,3}(.+?)[*_]{1,3}(?=\s*[([]|$)/, "$1").trim()
     if (!line) continue
     if (/^movie club candidates/i.test(line)) { plan.club = list(line); continue }
     if (/^long hauls/i.test(line)) { plan.long = list(line); continue }
     // "TIER 1: CORE (195 films, 52 groups)" starts a tier; its description line is skipped
-    const tm = line.match(/^TIER (\d+): (.+?) \(\d+ films?/)
-    if (tm) { tier = { n: Number(tm[1]), name: tm[2].charAt(0) + tm[2].slice(1).toLowerCase() }; cur = null; continue }
+    const tm = line.match(/^tier\s+(\d+)\s*[:.\u2013\u2014-]\s*(.+)$/i)
+    if (tm) { const name = cleanHeading(tm[2]); tier = { n: Number(tm[1]), name: name.charAt(0).toUpperCase() + name.slice(1).toLowerCase() }; cur = null; done = false; continue }
     // "CURRENTLY WATCHING, a cap of three groups at a time: Deep dive: Kurosawa, Crime and noir, War."
     if (/^currently watching/i.test(line)) { watching = line.replace(/^[^:]*at a time:/i, "").replace(/\.\s+[A-Z].*$/, "").toLowerCase(); continue }
-    const g = line.match(/^GROUP (\d+): (.+?) \(\d+ films?(?:, \d+ core)?\)$/)
-    if (g) { cur = { n: Number(g[1]), title: g[2], blurb: "", films: [], tier }; plan.groups.push(cur); continue }
+    // "GROUP 3: NAME (19 films)", and looser takes on it: "Group 3 - Name", "GROUP 3. NAME (19 films, 4 core, 2 stretch)"
+    const g = line.match(/^group\s+(\d+)\s*[:.\u2013\u2014-]\s*(.+)$/i)
+    if (g && cleanHeading(g[2])) { cur = { n: Number(g[1]), title: cleanHeading(g[2]), blurb: "", films: [], tier }; plan.groups.push(cur); done = false; continue }
     // a closing section such as DOUBLE FEATURES (a heading line before the first group, like WATCH PLAN BY TIER, is just a title)
+    // (it only pauses reading: a later GROUP or TIER heading picks up again)
     if (plan.groups.length && /^[A-Z][A-Z0-9 &,'()/:-]{8,}$/.test(line) && !/^GROUP/.test(line)) { cur = null; done = true; continue }
-    if (done || !cur) continue
-    const f = line.match(/^\d+\.\s+(.+)$/)
+    if (done || !cur) { if (/^(?:\d+[.)]|[-*\u2022\u2013])\s+\S/.test(line)) skipped.push(line); continue }
+    // "24. Title", "24) Title", or a bullet: "- Title", "* Title", "\u2022 Title"
+    const f = line.match(/^(?:\d+[.)]|[-*\u2022\u2013])\s+(.+)$/)
     if (!f) { if (!cur.films.length) cur.blurb = cur.blurb ? `${cur.blurb} ${line}` : line; continue }
     let t = f[1]
     const canon = t.match(/\[canon: ([^\]]+)\]/)?.[1]
@@ -56,7 +67,7 @@ export function parsePlan(text: string): Plan {
     if (!taken.has(t) && new RegExp(`(^|[\\s,:])${esc(t)}(?=$|[\\s,.])`).test(watching)) { taken.add(t); found.push(g.n) }
   }
   if (found.length) plan.watching = found.slice(0, 3)
-  return plan
+  return { plan, skipped }
 }
 
 const titleKey = (t: string) => key(t, 0).split("|")[0]
