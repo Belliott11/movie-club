@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { Collapse } from "@/components/Collapse"
 import { PlanList } from "@/components/PlanList"
 import { Button } from "@/components/ui/button"
@@ -12,7 +12,11 @@ import { usePlan } from "@/lib/usePlan"
 export function MyPlan({ name, history }: { name: string; history: LbEntry[] | undefined }) {
   const { suggest } = useStore()
   const { plan, status, save, unlock, lock, remove, setSeen, setWatching } = usePlan(name)
-  const [text, setText] = useState("")
+  // the paste box isn't tied to state: a long plan redrawn on every key made typing the passphrase lag
+  const box = useRef<HTMLTextAreaElement>(null)
+  const [hasText, setHasText] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const onSuggest = useCallback((f: { title: string; year?: number }) => suggest(f.title, f.year ?? null), [suggest])
   const [pass, setPass] = useState("")
   const [bad, setBad] = useState("")
   const [replacing, setReplacing] = useState(false)
@@ -21,16 +25,24 @@ export function MyPlan({ name, history }: { name: string; history: LbEntry[] | u
 
   if (status === "loading") return null
   const form = (
-    <form className="flex flex-col gap-2" onSubmit={async e => { e.preventDefault(); setBad(""); if (!(await save(text, pass))) setBad("Couldn't find any groups in that text. Paste the whole plan, with its \"GROUP 1: ...\" headings."); else {
+    <form className="flex flex-col gap-2" onSubmit={async e => {
+      e.preventDefault(); setBad("")
+      const text = box.current?.value ?? ""
+      setBusy(true)
+      let ok = false
+      try { ok = await save(text, pass) } catch (err) { setBusy(false); setBad(`Couldn't save the plan: ${(err as Error).message}`); return }
+      setBusy(false)
+      if (!ok) setBad("Couldn't find any groups in that text. Paste the whole plan, with its \"GROUP 1: ...\" headings."); else {
         const { plan: p, skipped } = readPlan(text)
         const films = p.groups.reduce((t, g) => t + g.films.length, 0)
         setReport(`Saved ${p.groups.length} ${p.groups.length === 1 ? "group" : "groups"} and ${films} ${films === 1 ? "film" : "films"}.${skipped.length ? ` ${skipped.length} film ${skipped.length === 1 ? "line wasn't" : "lines weren't"} under a group heading it could read, starting with "${skipped[0].slice(0, 60)}". Each group needs a heading like "GROUP 4: Name".` : ""}`)
-        setText(""); setPass(""); setReplacing(false)
+        if (box.current) box.current.value = ""
+        setHasText(false); setPass(""); setReplacing(false)
       } }}>
-      <textarea value={text} onChange={e => setText(e.target.value)} rows={5} aria-label="Your watching plan" placeholder="Paste your plan here" className="w-full rounded-lg border border-input bg-transparent p-2.5 text-sm" />
+      <textarea ref={box} defaultValue="" onInput={e => setHasText(!!e.currentTarget.value.trim())} rows={5} aria-label="Your watching plan" placeholder="Paste your plan here" className="w-full rounded-lg border border-input bg-transparent p-2.5 text-sm" />
       <div className="flex flex-wrap items-center gap-2">
         <Input type="password" value={pass} onChange={e => setPass(e.target.value)} placeholder="Choose a passphrase" aria-label="Passphrase for your plan" autoComplete="new-password" className="h-11 w-56" />
-        <Button type="submit" className="h-11 px-4" disabled={pass.length < 4 || !text.trim()}>Save my plan</Button>
+        <Button type="submit" className="h-11 px-4" disabled={busy || pass.length < 4 || !hasText}>{busy ? "Saving…" : "Save my plan"}</Button>
       </div>
       <p className="text-xs text-muted-foreground">Your plan is locked with this passphrase before it's saved, so nobody else in the club (or looking at the database) can read it. You'll need the passphrase on other devices. It can't be reset. A longer passphrase is harder to guess.</p>
       <p className="text-xs text-muted-foreground">Each group starts with a heading like "GROUP 4: Name", then numbered films. Anything beside a film shows as its note, and lines written under a film (a summary, why it matters) show as its blurb.</p>
@@ -56,7 +68,7 @@ export function MyPlan({ name, history }: { name: string; history: LbEntry[] | u
       {status === "open" && plan && (
         <>
           {report && <p role="status" className="text-sm">{report}</p>}
-          <PlanList plan={plan} seen={seen} overrides={plan.overrides} onSeen={setSeen} onSuggest={f => suggest(f.title, f.year ?? null)} onWatching={setWatching} />
+          <PlanList plan={plan} seen={seen} overrides={plan.overrides} onSeen={setSeen} onSuggest={onSuggest} onWatching={setWatching} />
           {replacing ? form : (
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" className="h-11 px-4" onClick={() => setReplacing(true)}>Replace plan</Button>

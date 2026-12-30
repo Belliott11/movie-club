@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { memo, useMemo, useState } from "react"
 import { Collapse } from "@/components/Collapse"
 import { movieHref } from "@/lib/movieLink"
 import { MiniFilm } from "@/components/MiniFilm"
@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { filmKey, groupProgress, upNextAll, type Plan, type PlanFilm } from "@/lib/plan"
 
 /** A plan as an expandable checklist: a progress bar per group, films you can tick or untick, and the next few films to watch. */
-export function PlanList({ plan, seen, overrides, onSeen, onSuggest, onWatching }: {
+export const PlanList = memo(function PlanList({ plan, seen: seenRaw, overrides, onSeen, onSuggest, onWatching }: {
   plan: Plan
   seen: (f: PlanFilm) => boolean
   overrides?: Record<string, boolean>
@@ -16,6 +16,12 @@ export function PlanList({ plan, seen, overrides, onSeen, onSuggest, onWatching 
   onWatching?: (groups: number[]) => void
 }) {
   const [openGroup, setOpenGroup] = useState<number | null>(null)
+  // each film's seen state worked out once per plan change, not again for every count and list on each redraw
+  const seen = useMemo(() => {
+    const m = new Map<PlanFilm, boolean>()
+    for (const g of plan.groups) for (const f of g.films) m.set(f, seenRaw(f))
+    return (f: PlanFilm) => m.get(f) ?? seenRaw(f)
+  }, [plan, seenRaw])
   const all = plan.groups.flatMap(g => g.films)
   const done = all.filter(seen).length
   const nexts = upNextAll(plan, seen)
@@ -89,4 +95,4 @@ export function PlanList({ plan, seen, overrides, onSeen, onSuggest, onWatching 
       </Collapse>
     </>
   )
-}
+})

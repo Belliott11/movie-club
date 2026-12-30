@@ -4,7 +4,13 @@
  * RSA-OAEP is randomized, so two people sealing the same score produce different ciphertext.
  */
 
-const b64 = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf)))
+// in slices: spreading a large buffer into one call overflows the argument limit (a long watch plan is hundreds of KB)
+const b64 = (buf: ArrayBuffer) => {
+  const u = new Uint8Array(buf)
+  let s = ""
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000))
+  return btoa(s)
+}
 const unb64 = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0))
 const RSA = { name: "RSA-OAEP", hash: "SHA-256" } as const
 

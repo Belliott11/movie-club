@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { filmKey, parsePlan, type Plan } from "./plan"
+import { pack, unpack } from "./planPack"
 import { lockKey, unlockKey } from "./seal"
 import { useStore } from "./store"
 
 const openKey = (m: string) => `plan-open:${m}`
 const passKey = (m: string) => `plan-pass:${m}` // kept on this device so corrections can be saved without asking again
+const dirtyKey = (m: string) => `plan-dirty:${m}` // a change made here that hasn't reached the database yet
+
 const readOpen = (m: string): Plan | null => { try { return JSON.parse(localStorage.getItem(openKey(m)) ?? "null") } catch { return null } }
 
 /**
@@ -13,15 +16,29 @@ const readOpen = (m: string): Plan | null => { try { return JSON.parse(localStor
  */
 export function usePlan(member: string | null) {
   const { planCipher, savePlanCipher } = useStore()
+  // ticks come in bursts: the plan is locked and uploaded once things go quiet, not on every tick
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const upload = useCallback(async (m: string, next: Plan) => {
+    const pass = localStorage.getItem(passKey(m))
+    if (!pass) return
+    await savePlanCipher(m, await lockKey(await pack(JSON.stringify(next)), pass))
+    localStorage.removeItem(dirtyKey(m))
+  }, [savePlanCipher])
+  const queue = useCallback((m: string, next: Plan) => {
+    localStorage.setItem(openKey(m), JSON.stringify(next))
+    localStorage.setItem(dirtyKey(m), "1")
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => { upload(m, next) }, 1500)
+  }, [upload])
   const [plan, setPlan] = useState<Plan | null>(() => (member ? readOpen(member) : null))
   const [status, setStatus] = useState<"loading" | "none" | "locked" | "open">(() => (member && readOpen(member) ? "open" : "loading"))
   useEffect(() => {
     if (!member) { setPlan(null); setStatus("none"); return }
     const open = readOpen(member)
-    if (open) { setPlan(open); setStatus("open"); return }
+    if (open) { setPlan(open); setStatus("open"); if (localStorage.getItem(dirtyKey(member))) upload(member, open); return }
     setPlan(null)
     planCipher(member).then(c => setStatus(c ? "locked" : "none"))
-  }, [member, planCipher])
+  }, [member, planCipher, upload])
 
   /** Reads pasted plan text, locks it with the passphrase and saves it. Returns false when the text has no groups. */
   const save = useCallback(async (text: string, pass: string) => {
@@ -30,7 +47,7 @@ export function usePlan(member: string | null) {
     const old = readOpen(member)
     parsed.overrides = old?.overrides // a pasted replacement keeps your corrections
     if (old?.watching) parsed.watching = old.watching // and the groups you chose to watch now
-    await savePlanCipher(member, await lockKey(JSON.stringify(parsed), pass))
+    await savePlanCipher(member, await lockKey(await pack(JSON.stringify(parsed)), pass))
     localStorage.setItem(openKey(member), JSON.stringify(parsed))
     localStorage.setItem(passKey(member), pass)
     setPlan(parsed); setStatus("open")
@@ -44,27 +61,25 @@ export function usePlan(member: string | null) {
     if (value == null) delete overrides[filmKey(f)]
     else overrides[filmKey(f)] = value
     const next = { ...plan, overrides }
-    localStorage.setItem(openKey(member), JSON.stringify(next))
     setPlan(next)
-    const pass = localStorage.getItem(passKey(member))
-    if (pass) await savePlanCipher(member, await lockKey(JSON.stringify(next), pass))
-  }, [member, plan, savePlanCipher])
+    queue(member, next)
+  }, [member, plan, queue])
 
   /** Chooses which groups you are working through now. Saved locked, like the rest of the plan. */
   const setWatching = useCallback(async (groups: number[]) => {
     if (!member || !plan) return
     const next = { ...plan, watching: groups }
-    localStorage.setItem(openKey(member), JSON.stringify(next))
     setPlan(next)
-    const pass = localStorage.getItem(passKey(member))
-    if (pass) await savePlanCipher(member, await lockKey(JSON.stringify(next), pass))
-  }, [member, plan, savePlanCipher])
+    queue(member, next)
+  }, [member, plan, queue])
 
   const unlock = useCallback(async (pass: string) => {
     if (!member) return false
     const c = await planCipher(member)
-    const text = c ? await unlockKey(c, pass) : null
-    if (!text) return false
+    const locked = c ? await unlockKey(c, pass) : null
+    if (!locked) return false
+    let text: string
+    try { text = await unpack(locked); JSON.parse(text) } catch { return false }
     localStorage.setItem(openKey(member), text)
     localStorage.setItem(passKey(member), pass)
     setPlan(JSON.parse(text)); setStatus("open")

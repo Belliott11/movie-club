@@ -28,3 +28,9 @@ test("a PIN-locked key opens only with the right PIN", async () => {
   expect(await unlockKey(locked, "000000")).toBeNull()
   expect(await unlockKey("junk", "482913")).toBeNull()
 })
+
+test("a large text (a long watch plan) locks and unlocks", async () => {
+  const big = JSON.stringify(Array.from({ length: 4000 }, (_, i) => ({ title: `Film ${i}`, blurb: "A long blurb about why this film matters. ".repeat(3) })))
+  const locked = await lockKey(big, "secret phrase")
+  expect(await unlockKey(locked, "secret phrase")).toBe(big)
+})
