@@ -33,6 +33,7 @@ export function MyPlan({ name, history }: { name: string; history: LbEntry[] | u
         <Button type="submit" className="h-11 px-4" disabled={pass.length < 4 || !text.trim()}>Save my plan</Button>
       </div>
       <p className="text-xs text-muted-foreground">Your plan is locked with this passphrase before it's saved, so nobody else in the club (or looking at the database) can read it. You'll need the passphrase on other devices. It can't be reset. A longer passphrase is harder to guess.</p>
+      <p className="text-xs text-muted-foreground">Each group starts with a heading like "GROUP 4: Name", then numbered films. Anything beside a film shows as its note, and lines written under a film (a summary, why it matters) show as its blurb.</p>
       {bad && <p role="alert" className="text-sm text-destructive">{bad}</p>}
     </form>
   )

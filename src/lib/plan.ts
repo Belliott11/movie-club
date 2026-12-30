@@ -1,7 +1,7 @@
 import { findEntry, type LbEntry } from "./letterboxd"
 import { key } from "./stats"
 
-export type PlanFilm = { title: string; year?: number; added?: boolean; canon?: string; priority?: "core" | "main" | "stretch"; /** whatever the plan wrote beside the film: bracketed tags and any note after it */ note?: string }
+export type PlanFilm = { title: string; year?: number; added?: boolean; canon?: string; priority?: "core" | "main" | "stretch"; /** whatever the plan wrote beside the film: bracketed tags and any note after it */ note?: string; /** the lines written under the film: a summary, why it matters */ blurb?: string }
 export type PlanGroup = { n: number; title: string; blurb: string; films: PlanFilm[]; tier?: { n: number; name: string } }
 /** `overrides` holds the owner's own corrections: true = seen, false = not seen, whatever Letterboxd says. */
 export type Plan = { groups: PlanGroup[]; club: string[]; long: string[]; /** group numbers the plan says to work through now */ watching?: number[]; overrides?: Record<string, boolean> }
@@ -48,7 +48,13 @@ export function readPlan(text: string): { plan: Plan; skipped: string[] } {
     if (done || !cur) { if (/^(?:\d+[.)]|[-*\u2022\u2013])\s+\S/.test(line)) skipped.push(line); continue }
     // "24. Title", "24) Title", or a bullet: "- Title", "* Title", "\u2022 Title"
     const f = line.match(/^(?:\d+[.)]|[-*\u2022\u2013])\s+(.+)$/)
-    if (!f) { if (!cur.films.length) cur.blurb = cur.blurb ? `${cur.blurb} ${line}` : line; continue }
+    if (!f) {
+      // before the first film it describes the group; after a film it is that film's blurb (a summary, why it matters)
+      const last = cur.films.at(-1)
+      if (!last) cur.blurb = cur.blurb ? `${cur.blurb} ${line}` : line
+      else last.blurb = last.blurb ? `${last.blurb}\n${line}` : line
+      continue
+    }
     let t = f[1]
     const canon = t.match(/\[canon: ([^\]]+)\]/)?.[1]
     const added = /\[added[^\]]*\]/.test(t)
@@ -58,13 +64,16 @@ export function readPlan(text: string): { plan: Plan; skipped: string[] } {
     t = t.replace(/\s*\[[^\]]*\]/g, "").trim()
     const star = /\*(?=\s|$)/.test(t) // an asterisk marks a film that isn't on the owner's watchlist
     t = t.replace(/\s*\*(?=\s|$)/g, "").trim()
-    let y = t.match(/\s\((\d{4})\)/)
-    let title = y ? t.slice(0, y.index).trim() : t
+    // the year in brackets, alone or with other notes: "(1985)", "(1985, Kurosawa)", "(Kurosawa, 1985)", "(Japan 1985, 162 min)"
+    const y = t.match(/\s\(([^()]*?)\b((?:18|19|20)\d{2})\b([^()]*)\)/)
+    const title = y ? t.slice(0, y.index).trim() : t
     let rest = y ? t.slice(y.index! + y[0].length) : ""
-    if (!y) { const d = t.match(/\s+[\u2013\u2014]\s+|\s+-\s+|:\s+(?=[a-z])/); if (d) { title = t.slice(0, d.index).trim(); rest = t.slice(d.index! + d[0].length) } }
+    if (y) { const inner = `${y[1]} ${y[3]}`.replace(/^[\s,;:\u2013\u2014-]+|[\s,;:\u2013\u2014-]+$/g, "").replace(/\s*[,;]\s*[,;]?\s*/g, ", ").trim(); if (inner) notes.unshift(inner) }
+    let name = title
+    if (!y) { const d = t.match(/\s+[\u2013\u2014]\s+|\s+-\s+|:\s+(?=[a-z])/); if (d) { name = t.slice(0, d.index).trim(); rest = t.slice(d.index! + d[0].length) } }
     rest = rest.replace(/^[\s,;:\u2013\u2014-]+/, "").trim()
     if (rest) notes.unshift(rest)
-    cur.films.push({ title, year: y ? Number(y[1]) : undefined, added: added || star || undefined, canon, priority, note: notes.length ? notes.join(" \u00b7 ") : undefined })
+    cur.films.push({ title: name, year: y ? Number(y[2]) : undefined, added: added || star || undefined, canon, priority, note: notes.length ? notes.join(" \u00b7 ") : undefined })
   }
   // the groups named under CURRENTLY WATCHING: the first group with each title that the line mentions as a whole phrase (some names contain commas)
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")

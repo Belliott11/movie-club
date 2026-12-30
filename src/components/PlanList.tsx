@@ -64,11 +64,17 @@ export function PlanList({ plan, seen, overrides, onSeen, onSuggest, onWatching 
                     {g.films.map(f => {
                       const s = seen(f)
                       return (
-                        <li key={f.title + f.year} className="flex items-center gap-2 py-1 text-sm">
+                        <li key={f.title + f.year} className={`flex gap-2 py-1 text-sm ${f.blurb ? "items-start" : "items-center"}`}>
                           <button type="button" role="checkbox" aria-checked={s} aria-label={`${f.title}: seen`} onClick={() => onSeen(f, !s)} className="-m-2 flex size-11 shrink-0 items-center justify-center">
                             <span className={`block size-5 rounded-full border-2 ${s ? "border-world bg-world" : "border-border"}`} />
                           </button>
-                          <span className={`min-w-0 flex-1 ${s ? "text-muted-foreground line-through" : ""}`}><a href={movieHref(f.title, f.year)} className="hover:underline">{f.title}{f.year ? ` (${f.year})` : ""}</a>{f.priority && f.priority !== "core" && <span className="ml-1.5 text-xs text-muted-foreground">{f.priority}</span>}{f.note && <span className="block text-xs text-muted-foreground">{f.note}</span>}{overrides?.[filmKey(f)] != null && <button type="button" className="ml-1.5 text-xs underline" onClick={() => onSeen(f, null)}>set by you, undo</button>}</span>
+                          <div className="min-w-0 flex-1">
+                            <span className={s ? "text-muted-foreground line-through" : ""}><a href={movieHref(f.title, f.year)} className="hover:underline">{f.title}{f.year ? ` (${f.year})` : ""}</a></span>
+                            {f.priority && f.priority !== "core" && <span className="ml-1.5 text-xs text-muted-foreground">{f.priority}</span>}
+                            {overrides?.[filmKey(f)] != null && <button type="button" className="ml-1.5 text-xs underline" onClick={() => onSeen(f, null)}>set by you, undo</button>}
+                            {f.note && <span className="block text-xs text-muted-foreground">{f.note}</span>}
+                            {f.blurb && <p className={`mt-0.5 max-w-prose text-xs leading-relaxed whitespace-pre-line ${s ? "text-muted-foreground/70" : "text-muted-foreground"}`}>{f.blurb}</p>}
+                          </div>
                           {!s && <Button variant="ghost" className="h-9 shrink-0 px-2 text-xs" onClick={() => onSuggest(f)}>Suggest to club</Button>}
                         </li>
                       )

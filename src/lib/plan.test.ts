@@ -168,3 +168,18 @@ test("anything written beside a film is kept as its note", () => {
   ])
   expect(plan.groups[0].films[2].added).toBe(true)
 })
+
+test("lines under a film become its blurb, and notes beside the year are kept", () => {
+  const { plan } = readPlan(`GROUP 1: Kurosawa (3 films)
+The essentials.
+1. Ran (1985, Kurosawa)
+King Lear in feudal Japan.
+Why it matters: his last epic, and the color is unreal.
+2. Ikiru (Japan, 1952) [CORE]
+3. Rashomon (1950)`)
+  const [ran, ikiru, rash] = plan.groups[0].films
+  expect(plan.groups[0].blurb).toBe("The essentials.")
+  expect(ran).toMatchObject({ title: "Ran", year: 1985, note: "Kurosawa", blurb: "King Lear in feudal Japan.\nWhy it matters: his last epic, and the color is unreal." })
+  expect(ikiru).toMatchObject({ title: "Ikiru", year: 1952, note: "Japan", priority: "core" })
+  expect(rash.blurb).toBeUndefined()
+})
