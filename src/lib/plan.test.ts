@@ -183,3 +183,36 @@ Why it matters: his last epic, and the color is unreal.
   expect(ikiru).toMatchObject({ title: "Ikiru", year: 1952, note: "Japan", priority: "core" })
   expect(rash.blurb).toBeUndefined()
 })
+
+test("the plan's own layout: PART sections, priority as the first word, director beside the year", () => {
+  const { plan, skipped } = readPlan(`WATCH PLAN BY GROUP, WITH PRIORITY
+
+73 groups in 9 parts, 1144 films: 44 seen, 1100 left to watch.
+
+PART 1: START HERE: YOUR STRONGEST TASTES
+Crime, war, westerns and Japanese films first.
+
+GROUP 1: DEEP DIVE: KUROSAWA (5 films)
+Kurosawa films from your watchlist.
+1. The Bad Sleep Well (1960, Kurosawa) — core, Criterion
+A man marries into a corrupt company to avenge his father.
+Why it matters: it shows him as a sharp critic of postwar corporate Japan.
+3. Stray Dog (1949) — core, seen 3.5, Criterion
+
+PART 2: SILENT CINEMA AND CLASSIC HOLLYWOOD
+Silent films, then the studio era.
+
+GROUP 9: CANON: SILENT AND EARLY SOUND (13 films)
+9. Greed (1924) — stretch, S&S #185, TSPDT #114, not on watchlist
+Stroheim's ruthless epic of greed.
+16. M*A*S*H (1970) — main
+10. BPM (Beats Per Minute) (2017) — main, not on watchlist`)
+  expect(skipped).toEqual([])
+  expect(plan.groups.map(g => [g.n, g.title, g.tier?.n, g.films.length])).toEqual([[1, "DEEP DIVE: KUROSAWA", 1, 2], [9, "CANON: SILENT AND EARLY SOUND", 2, 3]])
+  expect(plan.groups[1].tier?.name).toBe("Silent cinema and classic hollywood")
+  const [bad, stray] = plan.groups[0].films
+  expect(bad).toMatchObject({ title: "The Bad Sleep Well", year: 1960, priority: "core", note: "Kurosawa · Criterion" })
+  expect(bad.blurb).toContain("Why it matters")
+  expect(stray).toMatchObject({ title: "Stray Dog", priority: "core", note: "seen 3.5, Criterion" })
+  expect(plan.groups[1].films.map(f => [f.title, f.year, f.priority])).toEqual([["Greed", 1924, "stretch"], ["M*A*S*H", 1970, "main"], ["BPM (Beats Per Minute)", 2017, "main"]])
+})

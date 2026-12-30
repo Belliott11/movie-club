@@ -2,7 +2,7 @@ import { findEntry, type LbEntry } from "./letterboxd"
 import { key } from "./stats"
 
 export type PlanFilm = { title: string; year?: number; added?: boolean; canon?: string; priority?: "core" | "main" | "stretch"; /** whatever the plan wrote beside the film: bracketed tags and any note after it */ note?: string; /** the lines written under the film: a summary, why it matters */ blurb?: string }
-export type PlanGroup = { n: number; title: string; blurb: string; films: PlanFilm[]; tier?: { n: number; name: string } }
+export type PlanGroup = { n: number; title: string; blurb: string; films: PlanFilm[]; tier?: { n: number; name: string; /** what the plan calls it: Tier or Part */ word?: string } }
 /** `overrides` holds the owner's own corrections: true = seen, false = not seen, whatever Letterboxd says. */
 export type Plan = { groups: PlanGroup[]; club: string[]; long: string[]; /** group numbers the plan says to work through now */ watching?: number[]; overrides?: Record<string, boolean> }
 
@@ -35,8 +35,9 @@ export function readPlan(text: string): { plan: Plan; skipped: string[] } {
     if (/^movie club candidates/i.test(line)) { plan.club = list(line); continue }
     if (/^long hauls/i.test(line)) { plan.long = list(line); continue }
     // "TIER 1: CORE (195 films, 52 groups)" starts a tier; its description line is skipped
-    const tm = line.match(/^tier\s+(\d+)\s*[:.\u2013\u2014-]\s*(.+)$/i)
-    if (tm) { const name = cleanHeading(tm[2]); tier = { n: Number(tm[1]), name: name.charAt(0).toUpperCase() + name.slice(1).toLowerCase() }; cur = null; done = false; continue }
+    // "TIER 1: CORE (195 films)" or "PART 2: SILENT CINEMA AND CLASSIC HOLLYWOOD" starts a section of groups; its description line is skipped
+    const tm = line.match(/^(?:tier|part)\s+(\d+)\s*[:.\u2013\u2014-]\s*(.+)$/i)
+    if (tm) { const name = cleanHeading(tm[2]); tier = { n: Number(tm[1]), name: name.charAt(0).toUpperCase() + name.slice(1).toLowerCase(), word: /^part/i.test(line) ? "Part" : "Tier" }; cur = null; done = false; continue }
     // "CURRENTLY WATCHING, a cap of three groups at a time: Deep dive: Kurosawa, Crime and noir, War."
     if (/^currently watching/i.test(line)) { watching = line.replace(/^[^:]*at a time:/i, "").replace(/\.\s+[A-Z].*$/, "").toLowerCase(); continue }
     // "GROUP 3: NAME (19 films)", and looser takes on it: "Group 3 - Name", "GROUP 3. NAME (19 films, 4 core, 2 stretch)"
@@ -68,12 +69,17 @@ export function readPlan(text: string): { plan: Plan; skipped: string[] } {
     const y = t.match(/\s\(([^()]*?)\b((?:18|19|20)\d{2})\b([^()]*)\)/)
     const title = y ? t.slice(0, y.index).trim() : t
     let rest = y ? t.slice(y.index! + y[0].length) : ""
-    if (y) { const inner = `${y[1]} ${y[3]}`.replace(/^[\s,;:\u2013\u2014-]+|[\s,;:\u2013\u2014-]+$/g, "").replace(/\s*[,;]\s*[,;]?\s*/g, ", ").trim(); if (inner) notes.unshift(inner) }
+    const inner = y ? `${y[1]} ${y[3]}`.replace(/^[\s,;:\u2013\u2014-]+|[\s,;:\u2013\u2014-]+$/g, "").replace(/\s*[,;]\s*[,;]?\s*/g, ", ").trim() : ""
     let name = title
     if (!y) { const d = t.match(/\s+[\u2013\u2014]\s+|\s+-\s+|:\s+(?=[a-z])/); if (d) { name = t.slice(0, d.index).trim(); rest = t.slice(d.index! + d[0].length) } }
     rest = rest.replace(/^[\s,;:\u2013\u2014-]+/, "").trim()
-    if (rest) notes.unshift(rest)
-    cur.films.push({ title: name, year: y ? Number(y[2]) : undefined, added: added || star || undefined, canon, priority, note: notes.length ? notes.join(" \u00b7 ") : undefined })
+    // a priority written as the first word after the film: "— core, Criterion, LB500 #283"
+    let pr = priority
+    const pm = rest.match(/^(core|main|stretch)\b[,;]?\s*/i)
+    if (pm) { pr ??= pm[1].toLowerCase() as PlanFilm["priority"]; rest = rest.slice(pm[0].length).trim() }
+    // the note reads: what was in the year's brackets (the director), then what followed the film, then bracketed tags
+    notes.unshift(...[inner, rest].filter(Boolean))
+    cur.films.push({ title: name, year: y ? Number(y[2]) : undefined, added: added || star || undefined, canon, priority: pr, note: notes.length ? notes.join(" \u00b7 ") : undefined })
   }
   // the groups named under CURRENTLY WATCHING: the first group with each title that the line mentions as a whole phrase (some names contain commas)
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
