@@ -153,3 +153,18 @@ GROUP 3: WAR (1 film)
   expect(plan.groups[0].films[0]).toMatchObject({ title: "Seven Samurai", year: 1954, priority: "core" })
   expect(skipped).toEqual(["1. Paired thing"])
 })
+
+test("anything written beside a film is kept as its note", () => {
+  const { plan } = readPlan(`GROUP 1: Hong Kong (4 films)
+1. Hard Boiled (1992) [canon: LB500 #344] — John Woo at full tilt
+2. Chungking Express (1994) - watch with Ben [CORE]
+3. In the Mood for Love * [added, not on your watchlist]
+4. Infernal Affairs – the one The Departed remade`)
+  expect(plan.groups[0].films.map(f => [f.title, f.year, f.note])).toEqual([
+    ["Hard Boiled", 1992, "John Woo at full tilt · canon: LB500 #344"],
+    ["Chungking Express", 1994, "watch with Ben"],
+    ["In the Mood for Love", undefined, "added, not on your watchlist"],
+    ["Infernal Affairs", undefined, "the one The Departed remade"],
+  ])
+  expect(plan.groups[0].films[2].added).toBe(true)
+})

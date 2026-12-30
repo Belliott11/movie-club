@@ -1,7 +1,7 @@
 import { findEntry, type LbEntry } from "./letterboxd"
 import { key } from "./stats"
 
-export type PlanFilm = { title: string; year?: number; added?: boolean; canon?: string; priority?: "core" | "main" | "stretch" }
+export type PlanFilm = { title: string; year?: number; added?: boolean; canon?: string; priority?: "core" | "main" | "stretch"; /** whatever the plan wrote beside the film: bracketed tags and any note after it */ note?: string }
 export type PlanGroup = { n: number; title: string; blurb: string; films: PlanFilm[]; tier?: { n: number; name: string } }
 /** `overrides` holds the owner's own corrections: true = seen, false = not seen, whatever Letterboxd says. */
 export type Plan = { groups: PlanGroup[]; club: string[]; long: string[]; /** group numbers the plan says to work through now */ watching?: number[]; overrides?: Record<string, boolean> }
@@ -53,11 +53,18 @@ export function readPlan(text: string): { plan: Plan; skipped: string[] } {
     const canon = t.match(/\[canon: ([^\]]+)\]/)?.[1]
     const added = /\[added[^\]]*\]/.test(t)
     const priority = t.match(/\[(CORE|MAIN|STRETCH)\]/)?.[1].toLowerCase() as PlanFilm["priority"]
+    // everything written beside the film is kept as its note: bracketed tags (other than the priority, shown on its own) and text after it
+    const notes = [...t.matchAll(/\[([^\]]*)\]/g)].map(x => x[1].trim()).filter(x => x && !/^(CORE|MAIN|STRETCH)$/.test(x))
     t = t.replace(/\s*\[[^\]]*\]/g, "").trim()
-    const star = /\*$/.test(t) // an asterisk marks a film that isn't on the owner's watchlist
-    t = t.replace(/\s*\*$/, "").trim()
-    const y = t.match(/\s\((\d{4})\)$/)
-    cur.films.push({ title: y ? t.slice(0, y.index).trim() : t, year: y ? Number(y[1]) : undefined, added: added || star || undefined, canon, priority })
+    const star = /\*(?=\s|$)/.test(t) // an asterisk marks a film that isn't on the owner's watchlist
+    t = t.replace(/\s*\*(?=\s|$)/g, "").trim()
+    let y = t.match(/\s\((\d{4})\)/)
+    let title = y ? t.slice(0, y.index).trim() : t
+    let rest = y ? t.slice(y.index! + y[0].length) : ""
+    if (!y) { const d = t.match(/\s+[\u2013\u2014]\s+|\s+-\s+|:\s+(?=[a-z])/); if (d) { title = t.slice(0, d.index).trim(); rest = t.slice(d.index! + d[0].length) } }
+    rest = rest.replace(/^[\s,;:\u2013\u2014-]+/, "").trim()
+    if (rest) notes.unshift(rest)
+    cur.films.push({ title, year: y ? Number(y[1]) : undefined, added: added || star || undefined, canon, priority, note: notes.length ? notes.join(" \u00b7 ") : undefined })
   }
   // the groups named under CURRENTLY WATCHING: the first group with each title that the line mentions as a whole phrase (some names contain commas)
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")

@@ -32,7 +32,7 @@ export function PlanList({ plan, seen, overrides, onSeen, onSuggest, onWatching 
               <div key={next.group.n} className="rounded-xl bg-card p-3 ring-1 ring-foreground/10">
                 <p className="text-sm text-muted-foreground">Group {next.group.n}, {shout(next.group.title).toLowerCase()}</p>
                 <ul className="mt-2 flex flex-col gap-3">
-                  {next.films.map(f => <li key={f.title}><MiniFilm title={f.title} year={f.year} note={plan.long.includes(f.title) ? "long, save for a weekend" : undefined} /></li>)}
+                  {next.films.map(f => <li key={f.title}><MiniFilm title={f.title} year={f.year} note={[f.note, plan.long.includes(f.title) ? "long, save for a weekend" : ""].filter(Boolean).join(" · ") || undefined} /></li>)}
                 </ul>
               </div>
             ))}
@@ -68,7 +68,7 @@ export function PlanList({ plan, seen, overrides, onSeen, onSuggest, onWatching 
                           <button type="button" role="checkbox" aria-checked={s} aria-label={`${f.title}: seen`} onClick={() => onSeen(f, !s)} className="-m-2 flex size-11 shrink-0 items-center justify-center">
                             <span className={`block size-5 rounded-full border-2 ${s ? "border-world bg-world" : "border-border"}`} />
                           </button>
-                          <span className={`min-w-0 flex-1 ${s ? "text-muted-foreground line-through" : ""}`}><a href={movieHref(f.title, f.year)} className="hover:underline">{f.title}{f.year ? ` (${f.year})` : ""}</a>{f.priority && f.priority !== "core" && <span className="ml-1.5 text-xs text-muted-foreground">{f.priority}</span>}{overrides?.[filmKey(f)] != null && <button type="button" className="ml-1.5 text-xs underline" onClick={() => onSeen(f, null)}>set by you, undo</button>}</span>
+                          <span className={`min-w-0 flex-1 ${s ? "text-muted-foreground line-through" : ""}`}><a href={movieHref(f.title, f.year)} className="hover:underline">{f.title}{f.year ? ` (${f.year})` : ""}</a>{f.priority && f.priority !== "core" && <span className="ml-1.5 text-xs text-muted-foreground">{f.priority}</span>}{f.note && <span className="block text-xs text-muted-foreground">{f.note}</span>}{overrides?.[filmKey(f)] != null && <button type="button" className="ml-1.5 text-xs underline" onClick={() => onSeen(f, null)}>set by you, undo</button>}</span>
                           {!s && <Button variant="ghost" className="h-9 shrink-0 px-2 text-xs" onClick={() => onSuggest(f)}>Suggest to club</Button>}
                         </li>
                       )
